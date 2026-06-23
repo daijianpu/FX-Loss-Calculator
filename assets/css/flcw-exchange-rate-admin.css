@@ -1,0 +1,74 @@
+/**
+ * USD/CNY Exchange Rate Charts Admin Styles
+ */
+
+.flcw-exchange-rate-charts {
+  margin-top: 24px;
+}
+
+.flcw-exchange-rate-charts > h2 {
+  margin-bottom: 4px;
+}
+
+.flcw-exchange-rate-actions {
+  margin: 12px 0;
+}
+
+.flcw-exchange-rate-actions form {
+  display: inline-block;
+}
+
+.flcw-exchange-rate-actions .button {
+  vertical-align: baseline;
+}
+
+/* Card layout */
+.flcw-exchange-rate-chart-card {
+  background: #fff;
+  border: 1px solid #dcdcde;
+  border-radius: 4px;
+  padding: 16px 16px 12px;
+  margin-bottom: 16px;
+  max-width: 100%;
+}
+
+.flcw-exchange-rate-chart-header h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1d2327;
+}
+
+.flcw-exchange-rate-chart-meta {
+  font-size: 12px;
+  color: #646970;
+  margin-bottom: 8px;
+}
+
+.flcw-exchange-rate-meta-rate {
+  font-weight: 500;
+}
+
+/* Canvas wrapper */
+.flcw-exchange-rate-chart-canvas {
+  position: relative;
+  width: 100%;
+  height: 260px;
+}
+
+.flcw-exchange-rate-chart-canvas canvas {
+  display: block;
+  width: 100% !important;
+  height: 260px !important;
+}
+
+/* Empty state */
+.flcw-exchange-rate-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: #8c8f94;
+  font-style: italic;
+  border: 1px dashed #dcdcde;
+  border-radius: 4px;
+  margin: 8px 0;
+}
