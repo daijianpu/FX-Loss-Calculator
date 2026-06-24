@@ -33,8 +33,11 @@ class FLCW_Admin_Actions {
 		$old_target_currency      = FLCW_Currency_Calculator::get_target_currency();
 
 		// Validate all fields first without saving.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by validate_base_url().
 		$valid_url = FLCW_Rate_Store::validate_base_url( wp_unslash( $_POST['flcw_rate_service_base_url'] ?? '' ) );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by validate_calculation_currency().
 		$valid_calc = FLCW_Currency_Calculator::validate_calculation_currency( wp_unslash( $_POST['flcw_calculation_currency'] ?? '' ) );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated by validate_target_currency().
 		$valid_tgt  = FLCW_Currency_Calculator::validate_target_currency( wp_unslash( $_POST['flcw_target_currency'] ?? '' ) );
 
 		if ( is_wp_error( $valid_url ) || is_wp_error( $valid_calc ) || is_wp_error( $valid_tgt ) ) {
@@ -48,6 +51,7 @@ class FLCW_Admin_Actions {
 		FLCW_Rate_Store::update_non_autoload_option( 'flcw_rate_service_base_url', $valid_url );
 		FLCW_Currency_Calculator::save_calculation_currency( $valid_calc );
 		FLCW_Currency_Calculator::save_target_currency( $valid_tgt );
+		FLCW_Rate_Store::update_non_autoload_option( 'flcw_rate_settings_locked', 'yes' );
 
 		$new_calc = FLCW_Currency_Calculator::get_calculation_currency();
 		$new_tgt  = FLCW_Currency_Calculator::get_target_currency();

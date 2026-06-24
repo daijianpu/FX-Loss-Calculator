@@ -36,6 +36,9 @@ class FLCW_Payment_Profiles_Page {
 		echo '<input type="hidden" name="action" value="flcw_save_payment_profiles" />';
 		echo '<p class="description flcw-profile-help">' . esc_html__( 'The default enabled profile is used for estimates and reports. Add a profile in the blank row. To delete one, tick Delete and save.', 'fx-loss-calculator' ) . '</p>';
 		echo '<p class="description flcw-profile-help">' . esc_html__( 'For product and item estimates, percentage fees work best for amount-based costs. Fixed fees are included in each calculation.', 'fx-loss-calculator' ) . '</p>';
+
+		FLCW_Admin_Resource_Cards::render( 'payment-profiles' );
+
 		echo '<div class="flcw-card flcw-scroll"><table class="widefat striped flcw-profile-table"><thead><tr>';
 		$heads = array(
 			__( 'Default', 'fx-loss-calculator' ),

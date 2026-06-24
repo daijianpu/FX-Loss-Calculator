@@ -19,18 +19,34 @@ class FLCW_Rate_Settings_Page {
 		$calculation_currency = FLCW_Currency_Calculator::get_calculation_currency();
 		$target_currency      = FLCW_Currency_Calculator::get_target_currency();
 		$store_currency       = FLCW_Currency_Calculator::get_woocommerce_store_currency();
+		$is_locked            = self::is_settings_locked();
+		$is_editing           = ! $is_locked || self::is_unlock_requested();
+		$field_disabled       = $is_editing ? '' : ' disabled="disabled" aria-disabled="true"';
+
+		$card_classes = 'flcw-card flcw-rate-settings-card';
+		if ( $is_locked && ! $is_editing ) {
+			$card_classes .= ' is-locked';
+		} elseif ( $is_locked && $is_editing ) {
+			$card_classes .= ' is-editing';
+		} else {
+			$card_classes .= ' is-new';
+		}
+
 		FLCW_Dashboard_Page::wrap_start( __( 'Rate Service', 'fx-loss-calculator' ) );
 		FLCW_Dashboard_Page::message();
-		echo '<div class="flcw-card">';
+		echo '<div class="' . esc_attr( $card_classes ) . '">';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'flcw_save_rate_settings' );
 		echo '<input type="hidden" name="action" value="flcw_save_rate_settings" />';
+
+		self::render_lock_status( $is_locked, $is_editing );
+
 		echo '<table class="form-table"><tr><th><label for="flcw_rate_service_base_url">' . esc_html__( 'Official rate service domain', 'fx-loss-calculator' ) . '</label></th><td>';
-		echo '<input type="url" class="regular-text" id="flcw_rate_service_base_url" name="flcw_rate_service_base_url" value="' . esc_attr( FLCW_Rate_Store::get_base_url() ) . '" />';
+		echo '<input type="url" class="regular-text" id="flcw_rate_service_base_url" name="flcw_rate_service_base_url" value="' . esc_attr( FLCW_Rate_Store::get_base_url() ) . '"' . esc_attr( $field_disabled ) . ' />';
 		echo '<p class="description">' . esc_html__( 'Please enter the official rate service base domain. The plugin will connect to the official rate bundle automatically. You do not need to enter the full file path.', 'fx-loss-calculator' ) . '</p>';
 		echo '</td></tr></table>';
 		echo '<table class="form-table"><tr><th><label for="flcw_calculation_currency">' . esc_html__( 'Calculation Currency', 'fx-loss-calculator' ) . '</label></th><td>';
-		echo '<select id="flcw_calculation_currency" name="flcw_calculation_currency">';
+		echo '<select id="flcw_calculation_currency" name="flcw_calculation_currency"' . esc_attr( $field_disabled ) . '>';
 		foreach ( FLCW_Currency_Calculator::currencies() as $code => $meta ) {
 			echo '<option value="' . esc_attr( $code ) . '" ' . selected( $calculation_currency, $code, false ) . '>' . esc_html( $code . ' - ' . $meta['name'] ) . '</option>';
 		}
@@ -44,16 +60,34 @@ class FLCW_Rate_Settings_Page {
 		}
 		echo '</td></tr></table>';
 		echo '<table class="form-table"><tr><th><label for="flcw_target_currency">' . esc_html__( 'Target Currency', 'fx-loss-calculator' ) . '</label></th><td>';
-		echo '<select id="flcw_target_currency" name="flcw_target_currency">';
+		echo '<select id="flcw_target_currency" name="flcw_target_currency"' . esc_attr( $field_disabled ) . '>';
 		foreach ( FLCW_Currency_Calculator::currencies() as $code => $meta ) {
 			echo '<option value="' . esc_attr( $code ) . '" ' . selected( $target_currency, $code, false ) . '>' . esc_html( $code . ' - ' . $meta['name'] ) . '</option>';
 		}
 		echo '</select>';
 		echo '<p class="description">' . esc_html__( 'This currency is used for payout estimates, reverse pricing, order estimates and dashboard reports.', 'fx-loss-calculator' ) . '</p>';
 		echo '</td></tr></table>';
-		submit_button( __( 'Save settings', 'fx-loss-calculator' ) );
+
+		if ( $is_editing ) {
+			submit_button( $is_locked ? __( 'Save and lock settings', 'fx-loss-calculator' ) : __( 'Save settings', 'fx-loss-calculator' ) );
+		} else {
+			$unlock_url = wp_nonce_url(
+				add_query_arg(
+					array(
+						'page'                      => 'flcw-rate-service',
+						'flcw_unlock_rate_settings' => '1',
+					),
+					admin_url( 'admin.php' )
+				),
+				'flcw_unlock_rate_settings'
+			);
+			echo '<p class="submit"><a class="button button-secondary" href="' . esc_url( $unlock_url ) . '">' . esc_html__( 'Unlock settings', 'fx-loss-calculator' ) . '</a></p>';
+		}
+
 		echo '</form>';
 		echo '</div>';
+
+		FLCW_Admin_Resource_Cards::render( 'rate-service' );
 
 		echo '<div class="flcw-card"><h2>' . esc_html__( 'Local rate status', 'fx-loss-calculator' ) . '</h2><div class="flcw-rate-status-grid"><div class="flcw-rate-status-meta">';
 		echo '<p><strong>' . esc_html__( 'Last successful update:', 'fx-loss-calculator' ) . '</strong> ' . esc_html( $status['last_success_at'] ?: __( 'Never', 'fx-loss-calculator' ) ) . '</p>';
@@ -95,5 +129,57 @@ class FLCW_Rate_Settings_Page {
 		echo '</div></div></div>';
 		FLCW_Exchange_Rate_Chart_Service::render_rate_service_charts();
 		FLCW_Dashboard_Page::wrap_end();
+	}
+
+	/**
+	 * Check if settings are locked.
+	 *
+	 * @return bool
+	 */
+	private static function is_settings_locked() {
+		return 'yes' === get_option( 'flcw_rate_settings_locked', 'no' );
+	}
+
+	/**
+	 * Check if unlock was requested via GET parameter.
+	 *
+	 * @return bool
+	 */
+	private static function is_unlock_requested() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only unlock mode for editing UI.
+		$unlock = isset( $_GET['flcw_unlock_rate_settings'] ) && '1' === sanitize_key( wp_unslash( $_GET['flcw_unlock_rate_settings'] ) );
+		$nonce  = sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ?? '' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return $unlock && wp_verify_nonce( $nonce, 'flcw_unlock_rate_settings' );
+	}
+
+	/**
+	 * Render the lock status bar.
+	 *
+	 * @param bool $is_locked  Whether settings are locked.
+	 * @param bool $is_editing Whether editing is active.
+	 */
+	private static function render_lock_status( $is_locked, $is_editing ) {
+		if ( $is_locked && ! $is_editing ) {
+			echo '<div class="flcw-rate-settings-lock-bar is-locked">';
+			echo '<span class="flcw-rate-settings-lock-badge">' . esc_html__( 'Saved & locked', 'fx-loss-calculator' ) . '</span>';
+			echo '<span class="flcw-rate-settings-lock-text">' . esc_html__( 'These rate settings are locked to prevent accidental changes. Click Unlock settings before editing.', 'fx-loss-calculator' ) . '</span>';
+			echo '</div>';
+			return;
+		}
+
+		if ( $is_locked && $is_editing ) {
+			echo '<div class="flcw-rate-settings-lock-bar is-editing">';
+			echo '<span class="flcw-rate-settings-lock-badge">' . esc_html__( 'Editing unlocked', 'fx-loss-calculator' ) . '</span>';
+			echo '<span class="flcw-rate-settings-lock-text">' . esc_html__( 'You can edit these settings now. Saving will lock them again.', 'fx-loss-calculator' ) . '</span>';
+			echo '</div>';
+			return;
+		}
+
+		echo '<div class="flcw-rate-settings-lock-bar is-new">';
+		echo '<span class="flcw-rate-settings-lock-badge">' . esc_html__( 'Not locked yet', 'fx-loss-calculator' ) . '</span>';
+		echo '<span class="flcw-rate-settings-lock-text">' . esc_html__( 'Save settings once to lock this configuration.', 'fx-loss-calculator' ) . '</span>';
+		echo '</div>';
 	}
 }

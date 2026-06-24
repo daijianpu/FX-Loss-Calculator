@@ -10,6 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class FLCW_Exchange_Rate_Repository {
+	const CACHE_GROUP = 'flcw_exchange_rates';
+
 	/**
 	 * Table name with prefix.
 	 *
@@ -20,6 +22,32 @@ class FLCW_Exchange_Rate_Repository {
 		return $wpdb->prefix . 'flcw_exchange_rates';
 	}
 
+
+	/**
+	 * Build a cache key with versioning.
+	 *
+	 * @param string $prefix Key prefix.
+	 * @param array  $parts  Parts to hash.
+	 * @return string
+	 */
+	private static function cache_key( $prefix, array $parts = array() ) {
+		$version = wp_cache_get( 'version', self::CACHE_GROUP );
+		if ( false === $version ) {
+			$version = '1';
+			wp_cache_set( 'version', $version, self::CACHE_GROUP );
+		}
+		return $prefix . '_' . $version . '_' . md5( wp_json_encode( $parts ) );
+	}
+
+	/**
+	 * Bump cache version after writes.
+	 */
+	private static function bump_cache_version() {
+		$version = wp_cache_get( 'version', self::CACHE_GROUP );
+		$version = false === $version ? 1 : absint( $version );
+		wp_cache_set( 'version', (string) ( $version + 1 ), self::CACHE_GROUP );
+	}
+
 	/**
 	 * Check if the table exists. Compatible with MySQL and SQLite.
 	 *
@@ -28,20 +56,28 @@ class FLCW_Exchange_Rate_Repository {
 	public static function table_exists() {
 		global $wpdb;
 
+		$cached = wp_cache_get( 'table_exists', self::CACHE_GROUP );
+		if ( false !== $cached ) {
+			return (bool) $cached;
+		}
+
 		$table = self::table_name();
 
 		$previous_suppression = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required for table existence check; result cached externally via wp_cache_set() in this method.
 		$mysql_found = $wpdb->get_var(
 			$wpdb->prepare( 'SHOW TABLES LIKE %s', $table )
 		);
 		$wpdb->suppress_errors( $previous_suppression );
 
 		if ( $mysql_found === $table ) {
+			wp_cache_set( 'table_exists', true, self::CACHE_GROUP, HOUR_IN_SECONDS );
 			return true;
 		}
 
 		// SQLite Database Integration fallback.
 		$previous_suppression = $wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- SQLite compatibility fallback; result cached externally.
 		$sqlite_found = $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT name FROM sqlite_master WHERE type='table' AND name=%s",
@@ -50,7 +86,10 @@ class FLCW_Exchange_Rate_Repository {
 		);
 		$wpdb->suppress_errors( $previous_suppression );
 
-		return $sqlite_found === $table;
+		$exists = $sqlite_found === $table;
+		wp_cache_set( 'table_exists', $exists, self::CACHE_GROUP, HOUR_IN_SECONDS );
+
+		return $exists;
 	}
 
 	/**
@@ -106,12 +145,15 @@ class FLCW_Exchange_Rate_Repository {
 		) {$charset};";
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Standard WordPress dbDelta for plugin's own table creation; caching handled by table_exists().
 		dbDelta( $sql );
+
+		wp_cache_delete( 'table_exists', self::CACHE_GROUP );
+		self::bump_cache_version();
 	}
 
 	/**
 	 * Check DB version and upgrade if needed.
-	 * Called on admin_init or plugin boot.
 	 */
 	public static function maybe_upgrade() {
 		$db_version = get_option( 'flcw_exchange_rate_db_version', '' );
@@ -142,9 +184,10 @@ class FLCW_Exchange_Rate_Repository {
 	 *     @type int     $fetched_unix
 	 *     @type int     $is_stale
 	 * }
+	 * @param bool  $bump_cache Whether to bump cache version on success.
 	 * @return true|WP_Error
 	 */
-	public static function upsert_rate( array $row ) {
+	public static function upsert_rate( array $row, $bump_cache = true ) {
 		global $wpdb;
 
 		$table = self::table_name();
@@ -181,10 +224,11 @@ class FLCW_Exchange_Rate_Repository {
 		$is_stale      = ! empty( $row['is_stale'] ) ? 1 : 0;
 		$now           = current_time( 'mysql' );
 
-		// Check if row exists.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required lookup in this plugin's custom exchange rate table.
 		$existing_id = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE pair = %s AND granularity = %s AND period_key = %s LIMIT 1",
+				'SELECT id FROM %i WHERE pair = %s AND granularity = %s AND period_key = %s LIMIT 1',
+				$table,
 				$pair,
 				$granularity,
 				$period_key
@@ -192,7 +236,7 @@ class FLCW_Exchange_Rate_Repository {
 		);
 
 		if ( $existing_id ) {
-			// Update existing row.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required update for this plugin's custom exchange rate table; cache bumped on success.
 			$updated = $wpdb->update(
 				$table,
 				array(
@@ -216,7 +260,7 @@ class FLCW_Exchange_Rate_Repository {
 				return new WP_Error( 'flcw_upsert_update_failed', 'Database update failed.' );
 			}
 		} else {
-			// Insert new row.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required insert for this plugin's custom exchange rate table; cache bumped on success.
 			$inserted = $wpdb->insert(
 				$table,
 				array(
@@ -243,6 +287,10 @@ class FLCW_Exchange_Rate_Repository {
 			}
 		}
 
+		if ( $bump_cache ) {
+			self::bump_cache_version();
+		}
+
 		return true;
 	}
 
@@ -259,13 +307,17 @@ class FLCW_Exchange_Rate_Repository {
 		$chunks = array_chunk( $rows, 100 );
 		foreach ( $chunks as $chunk ) {
 			foreach ( $chunk as $row ) {
-				$result = self::upsert_rate( $row );
+				$result = self::upsert_rate( $row, false );
 				if ( is_wp_error( $result ) ) {
 					$errors++;
 				} else {
 					$inserted++;
 				}
 			}
+		}
+
+		if ( $inserted > 0 ) {
+			self::bump_cache_version();
 		}
 
 		return array( 'inserted' => $inserted, 'errors' => $errors );
@@ -283,15 +335,30 @@ class FLCW_Exchange_Rate_Repository {
 			return 0;
 		}
 
-		global $wpdb;
+		$pair        = sanitize_text_field( $pair );
+		$granularity = sanitize_key( $granularity );
+		$cache_key   = self::cache_key( 'count_points', array( $pair, $granularity ) );
+		$cached      = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( false !== $cached ) {
+			return (int) $cached;
+		}
 
-		return (int) $wpdb->get_var(
+		global $wpdb;
+		$table = self::table_name();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Required read from this plugin's custom exchange rate table; result is cached.
+		$count = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->prefix}flcw_exchange_rates WHERE pair = %s AND granularity = %s",
+				'SELECT COUNT(*) FROM %i WHERE pair = %s AND granularity = %s',
+				$table,
 				$pair,
 				$granularity
 			)
 		);
+
+		wp_cache_set( $cache_key, $count, self::CACHE_GROUP, HOUR_IN_SECONDS );
+
+		return $count;
 	}
 
 	/**
@@ -340,21 +407,39 @@ class FLCW_Exchange_Rate_Repository {
 			return array();
 		}
 
-		global $wpdb;
+		$pair         = sanitize_text_field( $pair );
+		$allowed_gran = array( 'hourly', 'daily', 'monthly' );
+		$granularity  = in_array( $granularity, $allowed_gran, true ) ? $granularity : 'hourly';
+		$limit        = max( 1, min( 500, absint( $limit ) ) );
+		$cache_key    = self::cache_key( 'points', array( $pair, $granularity, $limit ) );
+		$cached       = wp_cache_get( $cache_key, self::CACHE_GROUP );
 
-		return (array) $wpdb->get_results(
+		if ( false !== $cached ) {
+			return is_array( $cached ) ? $cached : array();
+		}
+
+		global $wpdb;
+		$table = self::table_name();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Required read from this plugin's custom exchange rate table; result is cached.
+		$rows = (array) $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT rate, inverse_rate, period_key, source, source_method, fetched_at, fetched_unix, is_stale
-				FROM {$wpdb->prefix}flcw_exchange_rates
+				FROM %i
 				WHERE pair = %s AND granularity = %s
 				ORDER BY period_key DESC
 				LIMIT %d",
+				$table,
 				$pair,
 				$granularity,
 				$limit
 			),
 			ARRAY_A
 		);
+
+		wp_cache_set( $cache_key, $rows, self::CACHE_GROUP, HOUR_IN_SECONDS );
+
+		return $rows;
 	}
 
 	/**
@@ -370,28 +455,36 @@ class FLCW_Exchange_Rate_Repository {
 		}
 
 		global $wpdb;
-		$table = $wpdb->prefix . 'flcw_exchange_rates';
+		$table = self::table_name();
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required retention cleanup for this plugin's custom exchange rate table.
 		$wpdb->query(
 			$wpdb->prepare(
-				"DELETE FROM {$table} WHERE granularity = 'hourly' AND period_key < %s",
+				"DELETE FROM %i WHERE granularity = 'hourly' AND period_key < %s",
+				$table,
 				wp_date( 'Y-m-d-H', time() - 48 * HOUR_IN_SECONDS )
 			)
 		);
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required retention cleanup for this plugin's custom exchange rate table.
 		$wpdb->query(
 			$wpdb->prepare(
-				"DELETE FROM {$table} WHERE granularity = 'daily' AND period_key < %s",
+				"DELETE FROM %i WHERE granularity = 'daily' AND period_key < %s",
+				$table,
 				wp_date( 'Y-m-d', time() - 420 * DAY_IN_SECONDS )
 			)
 		);
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Required retention cleanup for this plugin's custom exchange rate table.
 		$wpdb->query(
 			$wpdb->prepare(
-				"DELETE FROM {$table} WHERE granularity = 'monthly' AND period_key < %s",
+				"DELETE FROM %i WHERE granularity = 'monthly' AND period_key < %s",
+				$table,
 				wp_date( 'Y-m', strtotime( '-150 months' ) )
 			)
 		);
+
+		self::bump_cache_version();
 	}
 
 	/**
@@ -405,19 +498,34 @@ class FLCW_Exchange_Rate_Repository {
 			return null;
 		}
 
-		global $wpdb;
+		$pair      = sanitize_text_field( $pair );
+		$cache_key = self::cache_key( 'latest_hourly', array( $pair ) );
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
 
-		return $wpdb->get_row(
+		if ( false !== $cached ) {
+			return is_array( $cached ) ? $cached : null;
+		}
+
+		global $wpdb;
+		$table = self::table_name();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Required read from this plugin's custom exchange rate table; result is cached.
+		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT rate, inverse_rate, source, source_method, remote_updated_at,
 				        remote_updated_unix, fetched_at, fetched_unix, is_stale
-				FROM {$wpdb->prefix}flcw_exchange_rates
+				FROM %i
 				WHERE pair = %s AND granularity = 'hourly'
 				ORDER BY period_key DESC
 				LIMIT 1",
+				$table,
 				$pair
 			),
 			ARRAY_A
 		);
+
+		wp_cache_set( $cache_key, $row ? $row : null, self::CACHE_GROUP, HOUR_IN_SECONDS );
+
+		return $row;
 	}
 }

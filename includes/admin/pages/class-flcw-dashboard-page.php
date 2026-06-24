@@ -25,6 +25,26 @@ class FLCW_Dashboard_Page {
 		FLCW_Formatting::render_disclaimer();
 
 		echo '<div class="flcw-grid">';
+		self::render_rate_status_card( $status, $bundle, $calculation_currency, $target_currency );
+		self::render_default_profile_summary( $profile, $calculation_currency );
+		self::render_setup_status( $status, $profile, $bundle, $calculation_currency, $target_currency, $report );
+		echo '</div>';
+
+		FLCW_Admin_Resource_Cards::render( 'dashboard' );
+
+		self::render_report( $report );
+		self::wrap_end();
+	}
+
+	/**
+	 * Render the rate status card with action buttons.
+	 *
+	 * @param array  $status Status.
+	 * @param array|null $bundle Rate bundle.
+	 * @param string $calculation_currency Calculation currency.
+	 * @param string $target_currency Target currency.
+	 */
+	private static function render_rate_status_card( $status, $bundle, $calculation_currency, $target_currency ) {
 		echo '<div class="flcw-card"><h2>' . esc_html__( 'Rate status', 'fx-loss-calculator' ) . '</h2>';
 		echo '<p><span class="flcw-status flcw-status-' . esc_attr( $status['level'] ) . '"></span>' . esc_html( $status['label'] ?? ucfirst( $status['level'] ) ) . '</p>';
 		echo '<p><strong>' . esc_html__( 'Last successful update:', 'fx-loss-calculator' ) . '</strong> ' . esc_html( $status['last_success_at'] ?: __( 'Never', 'fx-loss-calculator' ) ) . '</p>';
@@ -35,20 +55,11 @@ class FLCW_Dashboard_Page {
 		if ( $status['last_error'] ) {
 			echo '<p class="flcw-error">' . esc_html( $status['last_error'] ) . '</p>';
 		}
+		echo '<p class="flcw-card-actions">';
+		echo '<a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=flcw-rate-service' ) ) . '">' . esc_html__( 'Configure rate service', 'fx-loss-calculator' ) . '</a> ';
+		echo '<a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flcw_refresh_rates' ), 'flcw_refresh_rates' ) ) . '">' . esc_html__( 'Refresh rates', 'fx-loss-calculator' ) . '</a>';
+		echo '</p>';
 		echo '</div>';
-
-		self::render_default_profile_summary( $profile, $calculation_currency );
-		self::render_setup_status( $status, $profile, $bundle, $calculation_currency, $target_currency, $report );
-
-		echo '<div class="flcw-card"><h2>' . esc_html__( 'Quick actions', 'fx-loss-calculator' ) . '</h2>';
-		echo '<p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=flcw-rate-service' ) ) . '">' . esc_html__( 'Configure rate service', 'fx-loss-calculator' ) . '</a></p>';
-		echo '<p><a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flcw_refresh_rates' ), 'flcw_refresh_rates' ) ) . '">' . esc_html__( 'Refresh rates', 'fx-loss-calculator' ) . '</a></p>';
-		echo '<p><a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flcw_refresh_dashboard_report' ), 'flcw_refresh_dashboard_report' ) ) . '">' . esc_html__( 'Refresh dashboard report', 'fx-loss-calculator' ) . '</a></p>';
-		echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=flcw-payment-profiles' ) ) . '">' . esc_html__( 'Edit payment profiles', 'fx-loss-calculator' ) . '</a></p>';
-		echo '</div>';
-		echo '</div>';
-		self::render_report( $report );
-		self::wrap_end();
 	}
 
 	/**
@@ -134,7 +145,7 @@ class FLCW_Dashboard_Page {
 			FLCW_Formatting::percent( $profile['other_loss_percent'] ?? 0 )
 		) . '</li></ul>';
 		}
-		echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=flcw-payment-profiles' ) ) . '">' . esc_html__( 'Edit profiles', 'fx-loss-calculator' ) . '</a></p></div>';
+		echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=flcw-payment-profiles' ) ) . '">' . esc_html__( 'Edit payment profiles', 'fx-loss-calculator' ) . '</a></p></div>';
 	}
 
 	/**
@@ -157,7 +168,9 @@ class FLCW_Dashboard_Page {
 		self::render_status_item( __( 'Target currency', 'fx-loss-calculator' ), $target_currency, true );
 		self::render_status_item( __( 'Default profile', 'fx-loss-calculator' ), $profile ? ( $profile['name'] ?? __( 'Ready', 'fx-loss-calculator' ) ) : __( 'Missing', 'fx-loss-calculator' ), ! empty( $profile ) );
 		self::render_status_item( __( 'Dashboard report', 'fx-loss-calculator' ), $report ? __( 'Cached', 'fx-loss-calculator' ) : __( 'Not generated', 'fx-loss-calculator' ), ! empty( $report ) );
-		echo '</ul></div>';
+		echo '</ul>';
+		echo '<p class="flcw-card-actions"><a class="button" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=flcw_refresh_dashboard_report' ), 'flcw_refresh_dashboard_report' ) ) . '">' . esc_html__( 'Refresh dashboard report', 'fx-loss-calculator' ) . '</a></p>';
+		echo '</div>';
 	}
 
 	/**

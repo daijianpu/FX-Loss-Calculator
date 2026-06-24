@@ -37,7 +37,8 @@ class FLCW_Order_Panel {
 			? $order_id
 			: ( function_exists( 'wc_get_order' ) ? wc_get_order( (int) $order_id ) : null );
 		$this->current_order = $order;
-		$summary = FLCW_Estimate_Display::build_payout_summary_from_order( $order );
+		$profile = $this->resolve_selected_profile();
+		$summary = FLCW_Estimate_Display::build_payout_summary_from_order( $order, $profile );
 
 		if ( is_wp_error( $summary ) ) {
 			if ( 'flcw_order_currency_mismatch' !== $summary->get_error_code() ) {
@@ -64,12 +65,17 @@ class FLCW_Order_Panel {
 			return;
 		}
 
+		$profile = $this->resolve_selected_profile();
+		if ( ! $profile ) {
+			return;
+		}
+
 		$estimates = array();
 		foreach ( $order->get_items( 'line_item' ) as $item_id => $item ) {
 			if ( ! is_object( $item ) || ! method_exists( $item, 'get_total' ) ) {
 				continue;
 			}
-			$summary = FLCW_Estimate_Display::build_item_payout_summary( (float) $item->get_total(), $order->get_currency() );
+			$summary = FLCW_Estimate_Display::build_item_payout_summary( (float) $item->get_total(), $order->get_currency(), $profile );
 			if ( is_wp_error( $summary ) ) {
 				continue;
 			}
@@ -190,6 +196,20 @@ class FLCW_Order_Panel {
 	}
 
 	/**
+	 * Resolve the currently selected payment profile from GET parameter or default.
+	 *
+	 * @return array|null
+	 */
+	private function resolve_selected_profile() {
+		$default_profile = FLCW_Payment_Profile_Repository::get_default_profile();
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only GET for profile selection in order editor.
+		$profile_id = sanitize_key( wp_unslash( $_GET['flcw_profile_id'] ?? ( $default_profile['id'] ?? '' ) ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return FLCW_Payment_Profile_Repository::get_enabled_profile( $profile_id ) ?: $default_profile;
+	}
+
+	/**
 	 * Add meta box.
 	 */
 	public function add_meta_box() {
@@ -210,10 +230,7 @@ class FLCW_Order_Panel {
 		$this->current_order = $order;
 
 		$profiles = FLCW_Payment_Profile_Repository::get_enabled_profiles();
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only GET for profile selection in meta box.
-		$profile_id = sanitize_key( wp_unslash( $_GET['flcw_profile_id'] ?? ( FLCW_Payment_Profile_Repository::get_default_profile()['id'] ?? '' ) ) );
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
-		$profile = FLCW_Payment_Profile_Repository::get_enabled_profile( $profile_id ) ?: FLCW_Payment_Profile_Repository::get_default_profile();
+		$profile  = $this->resolve_selected_profile();
 		$estimate = $profile ? FLCW_Order_Estimator::estimate_order( $order, $profile ) : new WP_Error( 'flcw_no_profile', __( 'Please configure at least one payment profile.', 'fx-loss-calculator' ) );
 		$status               = FLCW_Rate_Store::get_status();
 		$calculation_currency = FLCW_Currency_Calculator::get_calculation_currency();

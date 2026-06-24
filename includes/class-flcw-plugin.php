@@ -60,6 +60,7 @@ class FLCW_Plugin {
 			'includes/admin/class-flcw-admin-assets.php',
 			'includes/admin/class-flcw-admin-notices.php',
 			'includes/admin/class-flcw-admin-actions.php',
+			'includes/admin/class-flcw-admin-resource-cards.php',
 			'includes/admin/class-flcw-product-panel.php',
 			'includes/admin/class-flcw-order-panel.php',
 			'includes/admin/class-flcw-order-list.php',

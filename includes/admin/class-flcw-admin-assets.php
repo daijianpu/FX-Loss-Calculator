@@ -122,6 +122,7 @@ class FLCW_Admin_Assets {
 		}
 
 		// Exchange rate charts: only on Rate Service page.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page parameter.
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		if ( 'flcw-rate-service' === $page || false !== strpos( (string) $hook, 'flcw-rate-service' ) ) {
 			wp_enqueue_style( 'flcw-exchange-rate-admin', FLCW_PLUGIN_URL . 'assets/css/flcw-exchange-rate-admin.css', array(), FLCW_VERSION );

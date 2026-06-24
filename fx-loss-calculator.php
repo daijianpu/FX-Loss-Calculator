@@ -1,14 +1,16 @@
 <?php
 /**
  * Plugin Name: FX Loss Calculator
+ * Plugin URI: https://eezz.net/projects/
  * Description: Estimate FX loss, payment fees, withdrawal costs, and target-currency payouts for store orders and product pricing.
  * Version: 1.3.0
- * Author: 840156
+ * Author: EEZZ.NET
+ * Author URI: https://eezz.net/
  * Text Domain: fx-loss-calculator
  * Domain Path: /languages
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Requires at least: 6.0
+ * Requires at least: 6.5
  * Requires PHP: 7.4
  * WC requires at least: 7.0
  * WC tested up to: 9.9

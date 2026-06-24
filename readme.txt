@@ -1,6 +1,6 @@
 === FX Loss Calculator ===
-Contributors: 840156
-Requires at least: 6.0
+Contributors: daijianpu
+Requires at least: 6.5
 Requires PHP: 7.4
 Tested up to: 7.0
 WC requires at least: 7.0
@@ -8,44 +8,164 @@ Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Estimate target-currency payouts after payment fees, withdrawal costs and FX spread.
+Estimate WooCommerce payout amounts in a target currency after payment fees, withdrawal costs and FX spread.
 
 == Description ==
 
-FX Loss Calculator is a lightweight admin-only tool for stores powered by WooCommerce. This plugin requires WooCommerce to calculate product and order payout estimates.
+FX Loss Calculator is an admin-only WooCommerce tool for cross-border store owners who want a clearer estimate of how much money may remain after payment processing fees, withdrawal fees and exchange-rate spread.
 
-It does not change checkout prices, product prices, order totals, payment gateway behavior or frontend currency display.
+Many WooCommerce stores sell in one currency but review their final payout in another currency. For example, a store may price products in USD, JPY or EUR, while the business owner wants to estimate the final amount in CNY or another target currency. FX Loss Calculator helps administrators compare the live exchange rate, estimated net rate, payment profile fees and expected target-currency payout.
 
-The plugin downloads a public rate bundle through WP-Cron and stores it locally. Product pricing helpers, order estimates and dashboard reports use cached local data.
+The plugin is designed for store administration and decision support. It does not change checkout prices, product prices, order totals, payment gateway behavior, tax calculations or frontend currency display.
 
-This plugin provides estimates only. It does not provide financial, accounting, tax or currency exchange advice. Actual payout may differ.
+Rates are downloaded from the configured rate service by WP-Cron and stored locally. Product helpers, order estimates, dashboard reports and exchange-rate charts use cached local data so the plugin does not need to request remote rate data on every admin page load.
 
-== Features ==
+This plugin provides estimates only. It does not provide financial, accounting, tax, legal or currency exchange advice. Actual payouts may differ because payment providers, banks and exchange services may use their own fees, rates, timing rules and settlement policies.
 
-* Official rate service base-domain configuration.
-* Hourly WP-Cron rate refresh and manual refresh.
-* Strict rate bundle validation for 20 supported currencies.
-* Editable payment profiles for PayPal, Stripe, Wise, bank transfer or custom methods.
-* Product and variation payout estimates with target-currency reverse pricing.
-* Order edit payout estimate using current cached rates.
-* Cached dashboard sales and FX-loss estimates.
-* Global admin bar summary for Live Rate and Net Rate.
-* Rate Service page with large live-rate and estimated net-rate loss display.
-* Dashboard setup status, default payout profile summary and cached report scope notes.
-* HPOS compatibility declaration.
+== Main Features ==
+
+* Configure a rate service base domain and refresh exchange-rate data from the WordPress admin.
+* Select a Calculation Currency for store prices, order amounts and fixed fees.
+* Select a Target Currency for payout estimates, reverse pricing and dashboard reports.
+* Store the rate bundle locally and refresh it by WP-Cron or manual refresh.
+* Validate the rate bundle before it is used by product, order and dashboard estimates.
+* Create editable payment profiles for PayPal, Stripe, Wise, bank transfer or custom payout methods.
+* Set one default payment profile for estimates.
+* Estimate product and variation payouts directly inside WooCommerce product editing screens.
+* Use reverse pricing helpers to estimate the store price required for a target-currency payout amount.
+* Show order payout estimates in the WooCommerce order edit screen using the current cached rates.
+* Display dashboard summaries for recent sales, estimated payout and estimated FX/payment loss.
+* Show a global admin bar summary for Live Rate and Net Rate for authorized administrators.
+* Display live-rate and estimated net-rate loss information on the Rate Service page.
+* Display USD/CNY exchange-rate charts for short-term and historical reference.
+* Include HPOS compatibility declaration.
+
+== How It Works ==
+
+FX Loss Calculator uses four main settings:
+
+1. Calculation Currency
+   This is the currency used to interpret product prices, order amounts and fixed fees. In most stores, this should match the WooCommerce store currency.
+
+2. Target Currency
+   This is the currency used for payout estimates, reverse pricing, order estimates and dashboard reports.
+
+3. Rate Service
+   This is the base domain used to download the public exchange-rate bundle. The plugin stores the validated bundle locally.
+
+4. Payment Profiles
+   A payment profile describes the estimated cost of a payout channel, such as percentage fees, fixed fees, withdrawal fees or exchange-rate spread. The default profile is used by product helpers, order estimates and dashboard summaries unless another profile is selected in a supported admin screen.
+
+The plugin then combines the cached exchange-rate data with the selected payment profile to estimate how much target currency may remain after fees and spread.
+
+== Getting Started ==
+
+After activation, open FX Loss Calculator in the WordPress admin menu and complete these steps:
+
+1. Open Rate Service.
+2. Enter the official rate service base domain.
+3. Choose the Calculation Currency.
+4. Choose the Target Currency.
+5. Save the settings.
+6. Refresh the rate bundle.
+7. Open Payment Profiles.
+8. Create or edit a payment profile for your payout channel.
+9. Choose a default payment profile.
+10. Open a WooCommerce product or order to review payout estimates.
+
+The Rate Service settings area may be locked after saving to help prevent accidental changes. Use Unlock settings before editing the rate service domain or currency settings again.
+
+== Product Price Helpers ==
+
+On supported WooCommerce product edit screens, the plugin can display payout estimates beside product price fields. Administrators can use these estimates to understand how a product price may convert into a target-currency payout after payment profile costs.
+
+The reverse pricing helper can also estimate the store price required to reach a desired target-currency payout amount. This is only an estimate and does not automatically change the product price unless an administrator chooses to copy or fill a calculated value.
+
+== Order Estimates ==
+
+On WooCommerce order edit screens, the plugin can estimate target-currency payout values using current cached rates and the selected or default payment profile. These estimates are for administrative reference and do not change the order total, order currency, payment status or accounting records.
+
+If an order currency is different from the selected Calculation Currency, the plugin may skip or label the estimate to avoid misleading results.
+
+== Dashboard Reports ==
+
+The Dashboard summarizes recent store activity and estimated payout loss using cached local data. Reports are designed to help administrators review patterns and possible FX/payment loss, not to replace accounting reports.
+
+Dashboard data may be cached for performance. If currency settings or payment profiles change, the plugin clears relevant report cache where needed.
+
+== Exchange-Rate Charts ==
+
+The plugin stores selected exchange-rate history locally and can show short-term and historical chart views for reference. Historical rates are for reference only. They may not match the exact rate used by a payment provider, card network, bank or payout service at settlement time.
+
+== Important Notes ==
+
+* FX Loss Calculator is an admin-only tool.
+* It does not add frontend checkout currency conversion.
+* It does not modify WooCommerce product prices automatically.
+* It does not modify WooCommerce order totals.
+* It does not replace payment gateway reports.
+* It does not guarantee actual payout amounts.
+* It does not provide financial, accounting, legal, tax or currency exchange advice.
 
 == Privacy ==
 
-The plugin does not upload order, product, customer or administrator data. It only downloads a public exchange-rate bundle. It does not register public REST endpoints and does not add frontend advertising.
+FX Loss Calculator does not upload order, product, customer or administrator data.
+
+The plugin downloads a public exchange-rate bundle from the configured rate service and stores validated rate data locally. It does not register public REST endpoints for customer data, does not add frontend advertising and does not send WooCommerce order data to the rate service.
 
 == Installation ==
 
-1. Upload the plugin directory to `/wp-content/plugins/`.
+1. Upload the plugin directory to `/wp-content/plugins/`, or install it from the WordPress admin if distributed through WordPress.org.
 2. Activate the plugin.
-3. Open FX Loss Calculator from the WordPress admin menu.
-4. Refresh rates and configure your payment profiles.
+3. Make sure WooCommerce is installed and active.
+4. Open FX Loss Calculator from the WordPress admin menu.
+5. Configure Rate Service settings.
+6. Refresh the rate bundle.
+7. Configure Payment Profiles.
+8. Review product, order and dashboard estimates from the admin screens.
+
+== Frequently Asked Questions ==
+
+= Does this plugin change checkout prices? =
+
+No. The plugin does not change checkout prices, product prices, cart totals, order totals, payment gateway behavior or frontend currency display.
+
+= Does this plugin convert currencies for customers? =
+
+No. FX Loss Calculator is an admin-only estimation tool. It is not a frontend currency switcher or multi-currency checkout plugin.
+
+= Does this plugin provide exact payout amounts? =
+
+No. It provides estimates based on cached rates and payment profile settings. Actual payouts may differ because payment providers, banks and exchange services may apply their own rates, fees and settlement timing.
+
+= What is the Calculation Currency? =
+
+The Calculation Currency is the currency used to interpret product prices, order amounts and fixed fees. In most cases it should match the WooCommerce store currency.
+
+= What is the Target Currency? =
+
+The Target Currency is the currency used for payout estimates, reverse pricing, order estimates and dashboard reports.
+
+= What are Payment Profiles? =
+
+Payment Profiles are editable fee models for payout methods such as PayPal, Stripe, Wise, bank transfer or a custom method. A profile can include estimated percentage fees, fixed fees, withdrawal costs and exchange-rate spread.
+
+= Does the plugin upload my store data? =
+
+No. The plugin does not upload order, product, customer or administrator data. It only downloads a public exchange-rate bundle from the configured rate service.
+
+= Can I use this for accounting or tax filing? =
+
+No. The plugin provides estimates for store administration and pricing reference only. Use official payment provider reports, bank statements and professional advice for accounting or tax decisions.
 
 == Changelog ==
+
+= 1.3.0 =
+* Added Rate Service setting lock state to reduce accidental changes after saving.
+* Added target-currency based recommended resource language switching in admin screens.
+* Improved WordPress.org Plugin Check compatibility for custom exchange-rate table queries.
+* Improved exchange-rate repository caching for local chart and status queries.
+* Updated minimum WordPress requirement to 6.5 for modern database placeholder support.
 
 = 1.2.9 =
 * Fixed USD/CNY chart sync result handling so partial latest sync is no longer shown as full success.

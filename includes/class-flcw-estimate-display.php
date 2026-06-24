@@ -74,9 +74,13 @@ class FLCW_Estimate_Display {
 			"\n",
 			array(
 				sprintf( '%1$s: %2$s %3$s', $amount_label, FLCW_Formatting::amount( $amount ), $calculation_currency ),
+				/* translators: 1: calculation currency code, 2: exchange rate, 3: target currency code. */
 				sprintf( __( 'Rate: 1 %1$s ≈ %2$s %3$s', 'fx-loss-calculator' ), $calculation_currency, FLCW_Formatting::rate( $rate ), $target_currency ),
+				/* translators: 1: amount, 2: rate, 3: gross amount, 4: target currency code. */
 				sprintf( __( 'Gross: %1$s × %2$s = %3$s %4$s', 'fx-loss-calculator' ), FLCW_Formatting::amount( $amount ), FLCW_Formatting::rate( $rate ), FLCW_Formatting::amount( $gross_target ), $target_currency ),
+				/* translators: 1: loss amount, 2: target currency code. */
 				sprintf( __( 'LOSS: %1$s %2$s', 'fx-loss-calculator' ), FLCW_Formatting::amount( $loss_target ), $target_currency ),
+				/* translators: 1: gross amount, 2: loss amount, 3: payout amount, 4: target currency code. */
 				sprintf( __( 'Payout: %1$s - %2$s = %3$s %4$s', 'fx-loss-calculator' ), FLCW_Formatting::amount( $gross_target ), FLCW_Formatting::amount( $loss_target ), FLCW_Formatting::amount( $payout_target ), $target_currency ),
 			)
 		);
@@ -96,11 +100,12 @@ class FLCW_Estimate_Display {
 	/**
 	 * Build a payout summary for one order line item.
 	 *
-	 * @param float  $item_total Line item total.
-	 * @param string $order_currency Order currency.
+	 * @param float      $item_total Line item total.
+	 * @param string     $order_currency Order currency.
+	 * @param array|null $profile Optional payment profile.
 	 * @return array|WP_Error
 	 */
-	public static function build_item_payout_summary( $item_total, $order_currency = '' ) {
+	public static function build_item_payout_summary( $item_total, $order_currency = '', $profile = null ) {
 		$amount = (float) $item_total;
 		if ( $amount <= 0 ) {
 			return new WP_Error( 'flcw_invalid_item_total', __( 'Item total must be greater than zero.', 'fx-loss-calculator' ) );
@@ -117,7 +122,7 @@ class FLCW_Estimate_Display {
 			return new WP_Error( 'flcw_rates_missing', __( 'FX estimate is not ready.', 'fx-loss-calculator' ) );
 		}
 
-		$profile = FLCW_Payment_Profile_Repository::get_default_profile();
+		$profile = $profile ?: FLCW_Payment_Profile_Repository::get_default_profile();
 		if ( ! $profile ) {
 			return new WP_Error( 'flcw_profile_missing', __( 'FX estimate is not ready.', 'fx-loss-calculator' ) );
 		}
@@ -130,10 +135,15 @@ class FLCW_Estimate_Display {
 		$summary['tooltip'] = implode(
 			"\n",
 			array(
+				/* translators: 1: item total amount, 2: calculation currency code. */
 				sprintf( __( 'Item total: %1$s %2$s', 'fx-loss-calculator' ), FLCW_Formatting::amount( $amount ), $calculation_currency ),
+				/* translators: 1: calculation currency code, 2: exchange rate, 3: target currency code. */
 				sprintf( __( 'Live rate: 1 %1$s ≈ %2$s %3$s', 'fx-loss-calculator' ), $calculation_currency, FLCW_Formatting::rate( $summary['rate'] ), $target_currency ),
+				/* translators: 1: amount, 2: rate, 3: gross amount, 4: target currency code. */
 				sprintf( __( 'Gross: %1$s × %2$s = %3$s %4$s', 'fx-loss-calculator' ), FLCW_Formatting::amount( $amount ), FLCW_Formatting::rate( $summary['rate'] ), FLCW_Formatting::amount( $summary['gross_target'] ), $target_currency ),
+				/* translators: 1: loss amount, 2: target currency code. */
 				sprintf( __( 'LOSS: %1$s %2$s', 'fx-loss-calculator' ), FLCW_Formatting::amount( $summary['loss_target'] ), $target_currency ),
+				/* translators: 1: gross amount, 2: loss amount, 3: payout amount, 4: target currency code. */
 				sprintf( __( 'Payout: %1$s - %2$s = %3$s %4$s', 'fx-loss-calculator' ), FLCW_Formatting::amount( $summary['gross_target'] ), FLCW_Formatting::amount( $summary['loss_target'] ), FLCW_Formatting::amount( $summary['payout_target'] ), $target_currency ),
 			)
 		);
@@ -205,6 +215,7 @@ class FLCW_Estimate_Display {
 	 */
 	public static function skipped_tooltip( $order_currency, $calculation_currency ) {
 		return sprintf(
+			/* translators: 1: order currency code, 2: selected calculation currency code. */
 			__( 'Order currency %1$s is different from the selected calculation currency %2$s.', 'fx-loss-calculator' ),
 			strtoupper( sanitize_text_field( $order_currency ) ),
 			strtoupper( sanitize_text_field( $calculation_currency ) )
